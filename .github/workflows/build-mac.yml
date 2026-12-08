@@ -13,7 +13,7 @@ jobs:
         include:
           - os: macos-13
             arch: intel
-          - os: macos-14
+          - os: macos-15
             arch: apple-silicon
     runs-on: ${{ matrix.os }}
     steps:
