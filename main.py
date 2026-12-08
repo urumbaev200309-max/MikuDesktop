@@ -8,6 +8,9 @@ def main():
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
     app.setApplicationName("MikuDesktop")
+    if sys.platform == "darwin":
+        from miku import mac
+        mac.setup_app(); mac.install_fixer(app); mac.request_permissions()
     mk = MikuApp()  # noqa: F841 (держим ссылку)
     sys.exit(app.exec())
 

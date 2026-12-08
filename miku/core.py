@@ -60,7 +60,7 @@ def provider(pid: str) -> dict:
 class Config:
     DEFAULTS = dict(provider="gemini", keys={}, urls={}, models={}, custom_kind="openai", personality=DEFAULT_PERSONALITY,
                     safe_mode=True, ask_first=True, max_steps=15, context_turns=30, chatter=1, type_ms=26,
-                    walk=True, always_on_top=True, profiles=[], radial=True, hotkey="<ctrl>+<alt>+m", history=[], notes="", pos=None)
+                    walk=True, always_on_top=True, profiles=[], radial=True, hotkey=("<ctrl>+<cmd>+m" if sys.platform == "darwin" else "<ctrl>+<alt>+m"), history=[], notes="", pos=None)
 
     def __init__(self):
         self.path = os.path.join(data_dir(), "config.json")

@@ -4,6 +4,18 @@ from PySide6.QtCore import QBuffer, QIODevice
 from PySide6.QtGui import QGuiApplication, QPainter, QColor, QPen, QFont
 from .core import Config, call_model, Cancelled, reset_cancel, cancel_request
 
+def _os_hint() -> str:
+    s = f"{platform.system()} {platform.release()}"
+    return s + " (macOS: вместо ctrl используй command; Spotlight — command+space; меню приложения — в верхней строке экрана)" if sys.platform == "darwin" else s
+
+
+def _mkey(k) -> str:
+    """Названия клавиш модели → pyautogui. На macOS ctrl/win/meta означают command, «control» — настоящий Control."""
+    k = str(k).lower().strip()
+    if sys.platform != "darwin": return k
+    return {"ctrl": "command", "win": "command", "cmd": "command", "super": "command", "meta": "command", "control": "ctrl", "alt": "option"}.get(k, k)
+
+
 RISKY = {"type", "key", "hotkey", "open_url", "run"}
 
 PROMPT = """{persona}
@@ -86,7 +98,7 @@ class Runner:
                 if pers.strip() == "" or pers == __import__("miku.core", fromlist=["x"]).DEFAULT_PERSONALITY:
                     pers = self.pack.personality or pers
                 if self.pack.custom: pers = pers.replace("Хацунэ Мику", self.pack.title).replace("Мику", self.pack.title)
-                prompt = PROMPT.format(persona=pers, os=f"{platform.system()} {platform.release()}", notes=cfg["notes"][-800:],
+                prompt = PROMPT.format(persona=pers, os=_os_hint(), notes=cfg["notes"][-800:],
                                        history=hist, goal=goal, steps=json.dumps(steps[-10:], ensure_ascii=False) or "[]")
                 raw = call_model(cfg, prompt, shot, True)
                 try: st = _extract(raw)
@@ -140,10 +152,10 @@ class Runner:
             elif act == "move": pyautogui.moveTo(x, y, duration=.3)
             elif act == "drag":
                 pyautogui.moveTo(x, y, duration=.25); pyautogui.dragTo(px(st.get("x2")), py(st.get("y2")), duration=.6, button="left")
-            elif act == "scroll": pyautogui.scroll(-int(st.get("amount") or 3) * 120)
+            elif act == "scroll": pyautogui.scroll(-int(st.get("amount") or 3) * (5 if sys.platform == "darwin" else 120))
             elif act == "type": self._paste(st.get("text", ""), pyautogui)
-            elif act == "key": pyautogui.press(str(st.get("text", "enter")).lower())
-            elif act == "hotkey": pyautogui.hotkey(*[str(k).lower() for k in st.get("keys", [])])
+            elif act == "key": pyautogui.press(_mkey(st.get("text", "enter")))
+            elif act == "hotkey": pyautogui.hotkey(*[_mkey(k) for k in st.get("keys", [])])
             elif act == "open_url": webbrowser.open(st.get("text", ""))
             elif act == "open_app": self._open_app(st.get("text", ""), pyautogui)
             elif act == "wait": time.sleep(min(int(st.get("amount") or 500), 5000) / 1000)
@@ -160,6 +172,10 @@ class Runner:
         pg.hotkey("command" if sys.platform == "darwin" else "ctrl", "v")
 
     def _open_app(self, name, pg):
+        if sys.platform == "darwin":
+            r = subprocess.run(["open", "-a", name], capture_output=True)
+            if r.returncode == 0: return
+            pg.hotkey("command", "space"); time.sleep(.6); self._paste(name, pg); time.sleep(.7); pg.press("enter"); return
         if sys.platform.startswith("win"):
             pg.press("win"); time.sleep(.5); self._paste(name, pg); time.sleep(.7); pg.press("enter")
         else:

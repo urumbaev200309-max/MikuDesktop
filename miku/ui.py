@@ -314,12 +314,15 @@ class Settings(QDialog):
         self.walk = QCheckBox("Маскот гуляет по экрану"); self.walk.setChecked(self.cfg["walk"])
         self.top = QCheckBox("Поверх всех окон (нужен перезапуск)"); self.top.setChecked(self.cfg["always_on_top"])
         self.rad = QCheckBox("Круговое меню вместо кнопок (нужен перезапуск)"); self.rad.setChecked(self.cfg["radial"])
+        from PySide6.QtWidgets import QHBoxLayout, QPushButton
+        self.hk = QLineEdit(self.cfg["hotkey"]); self.hk_btn = QPushButton("Записать"); self.hk_btn.clicked.connect(self._rec_hotkey)
+        hk_row = QWidget(); hl = QHBoxLayout(hk_row); hl.setContentsMargins(0, 0, 0, 0); hl.addWidget(self.hk, 1); hl.addWidget(self.hk_btn)
         self.steps = QSpinBox(); self.steps.setRange(1, 40); self.steps.setValue(self.cfg["max_steps"])
         self.ctx = QSpinBox(); self.ctx.setRange(6, 120); self.ctx.setValue(self.cfg["context_turns"])
         self.typ = QSpinBox(); self.typ.setRange(8, 80); self.typ.setValue(self.cfg["type_ms"])
         self.chat = QComboBox(); self.chat.addItems(["Молчит", "Изредка", "Часто"]); self.chat.setCurrentIndex(self.cfg["chatter"])
         for x in (self.safe, self.ask, self.walk, self.top, self.rad): f.addRow(x)
-        f.addRow("Макс. шагов за задачу", self.steps); f.addRow("Память диалога (реплик)", self.ctx); f.addRow("Скорость печати, мс/буква", self.typ); f.addRow("Болтливость", self.chat)
+        f.addRow("Быстрый вызов (глобально)", hk_row); f.addRow("Макс. шагов за задачу", self.steps); f.addRow("Память диалога (реплик)", self.ctx); f.addRow("Скорость печати, мс/буква", self.typ); f.addRow("Болтливость", self.chat)
         # --- модель ---
         w = QWidget(); v = QVBoxLayout(w); tabs.addTab(w, "🎨 Моя модель")
         self.mlab = QLabel(); v.addWidget(self.mlab)
@@ -385,12 +388,27 @@ class Settings(QDialog):
     def _save_tpl(self):
         fn, _ = QFileDialog.getSaveFileName(self, "Шаблон", "my_miku_model.json", "JSON (*.json)")
         if fn: open(fn, "w", encoding="utf-8").write(open(core.asset("sample_model.json"), encoding="utf-8").read())
+    def _rec_hotkey(self):
+        from .hotkey import Recorder
+        self.hk_btn.setText("Нажми сочетание… (Esc — отмена)"); self.hk_btn.setEnabled(False)
+        try: self._rec = Recorder(lambda s: self.app.gui.call(lambda: self._hk_done(s))); self._rec.start()
+        except Exception: self._hk_done(None)
+
+    def _hk_done(self, s):
+        self.hk_btn.setText("Записать"); self.hk_btn.setEnabled(True)
+        if s: self.hk.setText(s)
+
     def save(self):
         self._store(); c = self.cfg
+        from .hotkey import valid
+        hk = self.hk.text().strip()
+        if hk and hk != c["hotkey"]:
+            if valid(hk): c["hotkey"] = hk
+            else: QMessageBox.warning(self, "Горячая клавиша", "Неверное сочетание — оставляю прежнее. Пример: <ctrl>+<alt>+m")
         c["personality"] = self.pers.toPlainText().strip() or DEFAULT_PERSONALITY; c["notes"] = self.notes.toPlainText().strip()
         c["safe_mode"], c["ask_first"], c["walk"], c["always_on_top"], c["radial"] = self.safe.isChecked(), self.ask.isChecked(), self.walk.isChecked(), self.top.isChecked(), self.rad.isChecked()
         c["max_steps"], c["context_turns"], c["type_ms"], c["chatter"] = self.steps.value(), self.ctx.value(), self.typ.value(), self.chat.currentIndex()
-        c.save(); self.accept(); self.app.say(self.app.line("saved"), brief=True); self.app.panel.refresh()
+        c.save(); self.accept(); self.app._hotkey(); self.app.say(self.app.line("saved"), brief=True); self.app.panel.refresh()
 
 
 class MikuApp(QObject):
@@ -412,6 +430,9 @@ class MikuApp(QObject):
 
     def _hotkey(self):
         """Ctrl+Alt+M — вызвать панель из любого окна (аналог быстрого вызова/плитки на Android). Нужен pynput."""
+        try:
+            if getattr(self, "_hk", None): self._hk.stop()
+        except Exception: pass
         try:
             from pynput import keyboard
             self._hk = keyboard.GlobalHotKeys({self.cfg["hotkey"]: lambda: self.gui.call(self.toggle_panel, 5)}); self._hk.daemon = True; self._hk.start()
@@ -456,7 +477,9 @@ class MikuApp(QObject):
     def toggle_panel(self):
         if self.runner.busy: self.stop(); return
         if self.panel.isVisible(): self.panel.hide()
-        else: self.panel.open_near()
+        else:
+            from . import mac; mac.activate()
+            self.panel.open_near()
     def pet(self): self.mascot.fun("pet"); self.say(self.line("pet"), brief=True)
     def sleep(self): self.panel.hide(); self.mascot.sleeping = True; self.mascot.walking = False
     def demo(self):

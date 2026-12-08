@@ -3,4 +3,8 @@ pyautogui>=0.9.54
 # Linux (X11): также python-xlib, pillow
 python-xlib; sys_platform == "linux"
 pillow
-pynput>=1.7
+pynput>=1.7.7
+pyobjc-core; sys_platform == "darwin"
+pyobjc-framework-Cocoa; sys_platform == "darwin"
+pyobjc-framework-Quartz; sys_platform == "darwin"
+pyobjc-framework-ApplicationServices; sys_platform == "darwin"
