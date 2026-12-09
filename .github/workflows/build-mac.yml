@@ -4,13 +4,20 @@ jobs:
   build:
     strategy:
       matrix:
-        include: [{os: macos-15-intel, arch: intel}, {os: macos-15, arch: apple-silicon}]
+        include:
+          - os: macos-15-intel
+            arch: intel
+          - os: macos-15
+            arch: apple-silicon
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
+        with:
+          python-version: "3.12"
       - run: bash build_mac.sh
       - run: ditto -c -k --sequesterRsrc --keepParent dist/MikuDesktop.app MikuDesktop-${{ matrix.arch }}.zip
       - uses: actions/upload-artifact@v4
-        with: { name: MikuDesktop-${{ matrix.arch }}, path: MikuDesktop-${{ matrix.arch }}.zip }
+        with:
+          name: MikuDesktop-${{ matrix.arch }}
+          path: MikuDesktop-${{ matrix.arch }}.zip
