@@ -1,34 +1,16 @@
 name: build-mac
-on:
-  workflow_dispatch: {}
-  push:
-    branches: [ main, master ]
-    tags: [ "v*" ]
-permissions:
-  contents: write
+on: [workflow_dispatch, push]
 jobs:
   build:
     strategy:
       matrix:
-        include:
-          - os: macos-15-intel
-            arch: intel
-          - os: macos-15
-            arch: apple-silicon
+        include: [{os: macos-15-intel, arch: intel}, {os: macos-15, arch: apple-silicon}]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+        with: { python-version: "3.12" }
       - run: bash build_mac.sh
-      - run: ditto -c -k --sequesterRsrc --keepParent dist/MikuDesktop.app MikuDesktop-mac-${{ matrix.arch }}.zip
+      - run: ditto -c -k --sequesterRsrc --keepParent dist/MikuDesktop.app MikuDesktop-${{ matrix.arch }}.zip
       - uses: actions/upload-artifact@v4
-        with:
-          name: MikuDesktop-mac-${{ matrix.arch }}
-          path: "MikuDesktop-mac-${{ matrix.arch }}.zip"
-      - name: Publish Release
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: "MikuDesktop-mac-${{ matrix.arch }}.zip"
+        with: { name: MikuDesktop-${{ matrix.arch }}, path: MikuDesktop-${{ matrix.arch }}.zip }

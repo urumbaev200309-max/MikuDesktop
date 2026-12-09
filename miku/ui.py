@@ -204,7 +204,7 @@ class Mascot(QWidget):
     def mouseMoveEvent(self, e):
         if not self.dragging: return
         g = e.globalPosition().toPoint(); d = g - self._press
-        if abs(d.x()) > 6 or abs(d.y()) > 6: self._moved = True
+        if abs(d.x()) > 14 or abs(d.y()) > 14: self._moved = True
         if self._moved:
             self.anim.extra_rot = max(-22, min(22, self.anim.extra_rot * .8 + (g.x() - self._lastx) * 1.1))
             self.move(self._origin + d); self.fx = float(self.x()); self.app.bubble.place() if self.app.bubble.isVisible() else None
@@ -219,7 +219,7 @@ class Mascot(QWidget):
             if self._click_t and self._click_t.isActive():
                 self._click_t.stop(); self.toggle_mini()
             else:
-                self._click_t = QTimer(self); self._click_t.setSingleShot(True); self._click_t.timeout.connect(self.app.toggle_panel); self._click_t.start(260)
+                self._click_t = QTimer(self); self._click_t.setSingleShot(True); self._click_t.timeout.connect(self.app.toggle_panel); self._click_t.start(180)
     def toggle_mini(self):
         self.mini = not self.mini; self.resize_for(); self.fun("hop"); self.app.say(self.app.line("mini_on" if self.mini else "mini_off"), brief=True)
     def menu(self, pos):

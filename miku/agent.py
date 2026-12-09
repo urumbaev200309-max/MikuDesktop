@@ -35,7 +35,7 @@ action: click, double_click, right_click, move, drag (x,y → x2,y2), scroll (am
 1. Клик — в ЦЕНТР нужного элемента. После каждого действия получишь новый скриншот и проверишь результат.
 2. Не делай больше одного действия за шаг. Не повторяй провалившийся шаг больше раза.
 3. Сообщения, покупки, удаление, оплата, отправка данных: requires_confirm=true.
-4. Если задача — просто вопрос или беседа, ответь action="done" и reply.
+4. Если пользователь просит что-то сделать на ПК (открыть, нажать, написать, прокрутить, найти), ОБЯЗАТЕЛЬНО выполни действие (open_app/open_url/click/type/hotkey/scroll), а не отказывайся текстом. action="done" используй только когда задача выполнена или это обычный разговор.
 5. Не нажимай на себя (маскота) и на панель управления.
 6. Новый устойчивый факт о пользователе (имя, привычки) — в "remember" одной фразой; пароли и номера карт не запоминай.
 7. emotion: happy|love|laugh|surprised|sad|shy|wink|angry|think|excited|proud|neutral.
@@ -172,13 +172,41 @@ class Runner:
         pg.hotkey("command" if sys.platform == "darwin" else "ctrl", "v")
 
     def _open_app(self, name, pg):
+        key = name.strip().lower()
+        win_aliases = {
+            "блокнот": "notepad", "notepad": "notepad",
+            "калькулятор": "calc", "calculator": "calc", "calc": "calc",
+            "проводник": "explorer", "файлы": "explorer", "explorer": "explorer",
+            "браузер": "https://google.com", "хром": "chrome", "chrome": "chrome",
+            "edge": "msedge", "firefox": "firefox", "диспетчер задач": "taskmgr",
+            "командная строка": "cmd", "терминал": "cmd", "cmd": "cmd",
+            "настройки": "ms-settings:", "панель управления": "control"
+        }
+        lin_aliases = {
+            "блокнот": "gedit", "калькулятор": "gnome-calculator", "проводник": "xdg-open ~",
+            "терминал": "x-terminal-emulator", "браузер": "xdg-open https://google.com",
+            "хром": "google-chrome", "firefox": "firefox"
+        }
         if sys.platform == "darwin":
             r = subprocess.run(["open", "-a", name], capture_output=True)
             if r.returncode == 0: return
             pg.hotkey("command", "space"); time.sleep(.6); self._paste(name, pg); time.sleep(.7); pg.press("enter"); return
         if sys.platform.startswith("win"):
+            target = win_aliases.get(key)
+            if target:
+                if target.startswith("http") or target.endswith(":"):
+                    webbrowser.open(target); return
+                try:
+                    subprocess.Popen(["cmd", "/c", "start", "", target], shell=False)
+                    return
+                except Exception:
+                    pass
             pg.press("win"); time.sleep(.5); self._paste(name, pg); time.sleep(.7); pg.press("enter")
         else:
-            try: subprocess.Popen([name.lower().replace(" ", "-")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            target = lin_aliases.get(key, name.lower().replace(" ", "-"))
+            if target.startswith("xdg-open "):
+                subprocess.Popen(target.split(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); return
+            try:
+                subprocess.Popen([target], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             except Exception:
-                pg.press("win" if sys.platform != "darwin" else "command"); time.sleep(.6); self._paste(name, pg); time.sleep(.7); pg.press("enter")
+                pg.press("win"); time.sleep(.6); self._paste(name, pg); time.sleep(.7); pg.press("enter")

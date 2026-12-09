@@ -91,7 +91,7 @@ def ic_stop(p, t, h, col, col2):
 
 class RadialMenu(QWidget):
     def __init__(self, app):
-        super().__init__(None, Qt.WindowType.Popup | Qt.WindowType.FramelessWindowHint)
+        super().__init__(None, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint)
         self.app = app; self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground); self.setMouseTracking(True); self.setFixedSize(SIZE, SIZE)
         self.input = QLineEdit(self); self.input.setPlaceholderText("Команда…"); self.input.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.input.setGeometry(SIZE // 2 - 64, SIZE // 2 + 14, 128, 30); self.input.returnPressed.connect(self.run)
@@ -114,7 +114,7 @@ class RadialMenu(QWidget):
     def open_near(self):
         self.refresh(); m = self.app.mascot; sc = QGuiApplication.primaryScreen().availableGeometry()
         c = m.geometry().center(); x = max(sc.left(), min(c.x() - SIZE // 2, sc.right() - SIZE)); y = max(sc.top(), min(c.y() - SIZE // 2, sc.bottom() - SIZE))
-        self.move(x, y); self.open_t = 0.0; self.hov = [0.0] * 8; self.sel = -1; self.last = time.monotonic(); self.show(); self.input.setFocus(); self.timer.start(16)
+        self.move(x, y); self.open_t = 0.0; self.hov = [0.0] * 8; self.sel = -1; self.last = time.monotonic(); self.show(); self.raise_(); self.activateWindow(); self.input.setFocus(); self.timer.start(16)
 
     def hideEvent(self, e): self.timer.stop(); super().hideEvent(e)
 

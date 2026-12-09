@@ -59,7 +59,7 @@ def provider(pid: str) -> dict:
 
 class Config:
     DEFAULTS = dict(provider="gemini", keys={}, urls={}, models={}, custom_kind="openai", personality=DEFAULT_PERSONALITY,
-                    safe_mode=True, ask_first=True, max_steps=15, context_turns=30, chatter=1, type_ms=26,
+                    safe_mode=True, ask_first=False, max_steps=15, context_turns=30, chatter=1, type_ms=26,
                     walk=True, always_on_top=True, profiles=[], radial=True, hotkey=("<ctrl>+<cmd>+m" if sys.platform == "darwin" else "<ctrl>+<alt>+m"), history=[], notes="", pos=None)
 
     def __init__(self):
@@ -158,14 +158,19 @@ def call_model(cfg: Config, prompt: str, image_b64=None, expect_json=False) -> s
         r = _http(url, {"model": model, "max_tokens": 2048, "messages": [{"role": "user", "content": content}]},
                   {"x-api-key": key, "anthropic-version": "2023-06-01"})
         return "".join(b.get("text", "") for b in r.get("content", []))
-    content = prompt
-    if image_b64:
-        content = [{"type": "text", "text": prompt},
-                   {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + image_b64}}]
     hdr = {"Authorization": "Bearer " + key} if key else {}
-    r = _http(url, {"model": model, "messages": [{"role": "user", "content": content}]}, hdr)
-    c = r["choices"][0]["message"].get("content") or ""
-    return c if isinstance(c, str) else "".join(x.get("text", "") for x in c)
+    def _send_oai(with_img):
+        content = [{"type": "text", "text": prompt},
+                   {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + image_b64}}] if (with_img and image_b64) else prompt
+        r = _http(url, {"model": model, "messages": [{"role": "user", "content": content}]}, hdr)
+        c = r["choices"][0]["message"].get("content") or ""
+        return c if isinstance(c, str) else "".join(x.get("text", "") for x in c)
+    try:
+        return _send_oai(bool(image_b64))
+    except RuntimeError as e:
+        if image_b64 and ("HTTP 400" in str(e) or "HTTP 422" in str(e)):
+            return _send_oai(False)
+        raise
 
 
 def fetch_models(cfg: Config):

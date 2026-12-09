@@ -2,8 +2,7 @@ name: build-desktop
 on:
   workflow_dispatch: {}
   push:
-    branches: [ main, master ]
-    tags: [ "v*" ]
+    tags: ["v*"]
 permissions:
   contents: write
 jobs:
@@ -11,35 +10,27 @@ jobs:
     strategy:
       matrix:
         include:
-          - os: windows-latest
-            sep: ";"
-            name: windows
-          - os: ubuntu-22.04
-            sep: ":"
-            name: linux
+          - { os: windows-latest, sep: ";", name: windows }
+          - { os: ubuntu-22.04, sep: ":", name: linux }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Linux libs
+        with: { python-version: "3.12" }
+      - name: Системные библиотеки (Linux)
         if: matrix.name == 'linux'
         run: sudo apt-get update && sudo apt-get install -y libegl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-shape0
       - run: pip install -r requirements.txt pyinstaller
       - run: pyinstaller --noconfirm --windowed --name MikuDesktop --add-data "assets${{ matrix.sep }}assets" main.py
-      - name: Archive Windows
+      - name: Архив (Windows)
         if: matrix.name == 'windows'
-        run: Compress-Archive -Path dist/MikuDesktop -DestinationPath MikuDesktop-windows.zip
-      - name: Archive Linux
+        run: 7z a -tzip -mx=5 MikuDesktop-windows.zip .\dist\MikuDesktop
+      - name: Архив (Linux)
         if: matrix.name == 'linux'
-        run: tar -czf MikuDesktop-linux.tar.gz -C dist MikuDesktop
+        run: cd dist && zip -r ../MikuDesktop-linux.zip MikuDesktop
       - uses: actions/upload-artifact@v4
-        with:
-          name: MikuDesktop-${{ matrix.name }}
-          path: "MikuDesktop-${{ matrix.name }}.*"
-      - name: Publish Release
+        with: { name: MikuDesktop-${{ matrix.name }}, path: "MikuDesktop-${{ matrix.name }}.*" }
+      - name: Выложить в Releases
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
-        with:
-          files: "MikuDesktop-${{ matrix.name }}.*"
+        with: { files: "MikuDesktop-${{ matrix.name }}.*" }
